@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>A7 Dot Grid Notebook Builder</title>
+<style>
+@page { size: 148mm 105mm; margin: 0; }
+
+:root{
+  --zoom:1.6; --bg:#e9ecf1; --panel:#fcfcfd; --ink:#171b23;
+  --muted:#6a7686; --line:#e3e7ee; --accent:#2f6df6;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  display:grid;grid-template-columns:300px minmax(0,1fr);height:100vh;overflow:hidden;
+  font:13.5px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color:var(--ink);background:var(--bg);
+  -webkit-print-color-adjust:exact;print-color-adjust:exact;
+}
+
+/* ---------- controls ---------- */
+.panel{background:var(--panel);border-right:1px solid var(--line);padding:20px 18px 34px;overflow-y:auto}
+.panel h1{font-size:15px;margin:0 0 3px;letter-spacing:-.01em}
+.panel header p{margin:0 0 18px;color:var(--muted);font-size:12px}
+.field{margin-bottom:13px}
+.field > label{display:flex;justify-content:space-between;align-items:baseline;
+  font-size:12px;font-weight:600;color:#39435a;margin-bottom:5px}
+.field > label em{font-style:normal;color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+input[type=number],select{width:100%;padding:7px 9px;border:1px solid var(--line);
+  border-radius:8px;font:inherit;background:#fff;color:inherit}
+input:focus-visible,select:focus-visible{outline:2px solid #bcd0fb;border-color:var(--accent)}
+input[type=color]{width:100%;height:30px;padding:2px;border:1px solid var(--line);
+  border-radius:8px;background:#fff;cursor:pointer}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chk{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#39435a;margin:9px 0;cursor:pointer}
+.chk input{accent-color:var(--accent);margin:0}
+.hr{height:1px;background:var(--line);margin:16px 0}
+button{font:inherit;cursor:pointer;border-radius:9px}
+.primary{width:100%;padding:11px;border:1px solid #1b56d0;background:var(--accent);
+  color:#fff;font-weight:650;letter-spacing:.01em}
+.primary:hover{background:#2a63e6}
+.ghost{width:100%;padding:9px;margin-top:8px;background:#fff;border:1px solid var(--line);color:#39435a}
+.ghost:hover{background:#f4f6f9}
+.note{margin-top:16px;font-size:11.5px;line-height:1.55;color:var(--muted);
+  background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+.note b{color:#39435a}
+
+/* ---------- preview ---------- */
+.stage{display:flex;flex-direction:column;min-height:0}
+.topbar{display:flex;align-items:center;gap:16px;padding:10px 20px;
+  border-bottom:1px solid var(--line);background:rgba(255,255,255,.72)}
+.stats{font-size:12px;color:var(--muted);flex:1}
+.stats b{color:var(--ink);font-weight:600}
+.zoom{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.zoom input{width:110px}
+.preview{flex:1;overflow:auto;padding:26px;display:flex;flex-direction:column;
+  align-items:center;gap:26px}
+.spread{margin:0;display:flex;flex-direction:column}
+.spread figcaption{font-size:11px;color:var(--muted);margin-bottom:6px;letter-spacing:.02em}
+.sheet{position:relative;width:148mm;height:105mm;background:#fff;zoom:var(--zoom);
+  box-shadow:0 1px 2px rgba(16,24,40,.07),0 14px 30px -14px rgba(16,24,40,.3)}
+.sheet svg{display:block;width:100%;height:100%}
+
+/* ---------- print: one spread == one A6 landscape sheet ---------- */
+@media print{
+  body{display:block;height:auto;overflow:visible;background:#fff}
+  .panel,.topbar{display:none}
+  .stage{display:block}
+  .preview{display:block;overflow:visible;padding:0;gap:0}
+  .spread{display:block;break-after:page;page-break-after:always}
+  .spread:last-child{break-after:auto;page-break-after:auto}
+  .spread figcaption{display:none}
+  .sheet{zoom:1;width:148mm;height:105mm;box-shadow:none;margin:0;break-inside:avoid}
+}
+</style>
+</head>
+<body>
+
+<aside class="panel">
+  <header>
+    <h1>A7 Dot Grid Notebook</h1>
+    <p>74 × 105 mm pages · all spreads dotted</p>
+  </header>
+
+  <div class="field">
+    <label for="pages">Pages <em>even</em></label>
+    <input id="pages" type="number" min="2" max="200" step="2" value="32">
+  </div>
+
+  <div class="field">
+    <label for="dotSpacing">Dot spacing <em>mm</em></label>
+    <input id="dotSpacing" type="number" min="3" max="12" step="0.5" value="6">
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label for="dotSize">Dot size <em>mm</em></label>
+      <input id="dotSize" type="number" min="0.1" max="0.8" step="0.02" value="0.28">
+    </div>
+    <div class="field">
+      <label for="dotOpacity">Dot strength <em>%</em></label>
+      <input id="dotOpacity" type="number" min="20" max="100" step="5" value="65">
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="tab">Tab colour <em>top right</em></label>
+    <input id="tab" type="color" value="#f6e7cd">
+  </div>
+
+  <label class="chk"><input id="varyTabs" type="checkbox"> Vary tab colour per spread</label>
+  <label class="chk"><input id="foldLine" type="checkbox" checked> Show fold line</label>
+
+  <div class="hr"></div>
+  <button class="primary" id="printBtn">Print / Save as PDF</button>
+  <button class="ghost" id="resetBtn">Reset to defaults</button>
+
+  <div class="note">
+    <b>Print setup:</b> paper <b>148 × 105 mm</b> (A6 landscape), margins <b>none</b>,
+    scale <b>100 %</b>, single-sided. On A4: landscape + “2 pages per sheet” at 100 % —
+    each half is an exact A6. Fold every sheet down the middle for 74 × 105 mm pages.
+  </div>
+</aside>
+
+<main class="stage">
+  <div class="topbar">
+    <div class="stats" id="stats"></div>
+    <div class="zoom"><span>Zoom</span><input id="zoom" type="range" min="1" max="2.6" step="0.05" value="1.6"></div>
+  </div>
+  <div class="preview" id="preview"></div>
+</main>
+
+<script>
+(() => {
+  /* ---- geometry: all SVG units are millimetres ---- */
+  const SHEET  = { w: 148, h: 105 };   // A6 landscape = one double-page spread
+  const PAGE_W = SHEET.w / 2;          // 74  -> A7 page width
+  const M = { top: 16, bottom: 10, outer: 8, inner: 10 }; // inner = binding side
+
+  const DEF = { pages: 32, dotSpacing: 6, dotSize: 0.28, dotOpacity: 65,
+                tab: '#f6e7cd', varyTabs: false, foldLine: true };
+  const cfg = { ...DEF };
+  const PALETTE = ['#f6e7cd','#e6f0dc','#dde9f7','#f8e0e2','#eae2f6','#faf1d9'];
+
+  const $ = id => document.getElementById(id);
+  const PREVIEW = $('preview'), STATS = $('stats');
+  const r2 = v => Math.round(v * 100) / 100;
+
+  const rects = () => ({
+    left : { x: M.outer,          y: M.top, w: PAGE_W - M.outer - M.inner, h: SHEET.h - M.top - M.bottom },
+    right: { x: PAGE_W + M.inner, y: M.top, w: PAGE_W - M.inner - M.outer, h: SHEET.h - M.top - M.bottom }
+  });
+
+  function dotGrid(r, c) {
+    const s = c.dotSpacing;
+    const cols = Math.floor(r.w / s) + 1;
+    const rows = Math.floor(r.h / s) + 1;
+    const ox = r.x + (r.w - (cols - 1) * s) / 2;   // centred in the content box
+    const oy = r.y + (r.h - (rows - 1) * s) / 2;
+    const rad = r2(c.dotSize / 2);
+    let dots = '';
+    for (let i = 0; i < cols; i++) {
+      const cx = r2(ox + i * s);
+      for (let j = 0; j < rows; j++)
+        dots += `<circle cx="${cx}" cy="${r2(oy + j * s)}" r="${rad}"/>`;
+    }
+    return `<g fill="#2b2f36" fill-opacity="${r2(c.dotOpacity / 100)}">${dots}</g>`;
+  }
+
+  function tabMark(i, c) {
+    const w = 34, h = 8, x = SHEET.w - M.outer - w, y = 5;
+    const fill = c.varyTabs ? PALETTE[i % PALETTE.length] : (/^#[0-9a-f]{6}$/i.test(c.tab) ? c.tab : DEF.tab);
+    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.2" fill="${fill}"/>` +
+           `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.2" fill="none" ` +
+           `stroke="#000" stroke-opacity="0.05" stroke-width="0.15"/>`;
+  }
+
+  function spreadSVG(i, c) {
+    const r = rects();
+    let out = `<rect width="${SHEET.w}" height="${SHEET.h}" fill="#ffffff"/>`;
+    if (c.foldLine)
+      out += `<line x1="${PAGE_W}" y1="0" x2="${PAGE_W}" y2="${SHEET.h}" stroke="#ececec" stroke-width="0.2"/>`;
+    out += dotGrid(r.left, c) + dotGrid(r.right, c) + tabMark(i, c);
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SHEET.w} ${SHEET.h}" ` +
+           `preserveAspectRatio="none">${out}</svg>`;
+  }
+
+  function render() {
+    const spreads = Math.max(1, Math.round(cfg.pages / 2));
+    const parts = [];
+    for (let i = 0; i < spreads; i++)
+      parts.push(`<figure class="spread"><figcaption>Spread ${i + 1} — dot grid</figcaption>` +
+                 `<div class="sheet">${spreadSVG(i, cfg)}</div></figure>`);
+    PREVIEW.innerHTML = parts.join('');
+    STATS.innerHTML = `<b>${spreads * 2}</b> pages · <b>${spreads}</b> spreads · ` +
+                      `<b>${spreads}</b> sheets · A7 74 × 105 mm · ${cfg.dotSpacing} mm grid`;
+  }
+
+  /* ---- binding ---- */
+  const bindNum = (id, key, min, max, def, integer) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const v = parseFloat(el.value);
+      cfg[key] = Number.isFinite(v)
+        ? (integer ? Math.round(Math.min(max, Math.max(min, v))) : Math.min(max, Math.max(min, v)))
+        : def;
+      render();
+    });
+    el.addEventListener('change', () => { el.value = cfg[key]; });
+  };
+
+  $('pages').addEventListener('input', () => {
+    const v = Math.round(parseFloat($('pages').value));
+    cfg.pages = Number.isFinite(v) ? Math.min(200, Math.max(2, v)) : DEF.pages;
+    render();
+  });
+  $('pages').addEventListener('change', () => {
+    cfg.pages = Math.min(200, Math.max(2, Math.round(cfg.pages / 2) * 2)); // keep it even
+    $('pages').value = cfg.pages;
+    render();
+  });
+
+  bindNum('dotSpacing', 'dotSpacing',  3, 12,  DEF.dotSpacing);
+  bindNum('dotSize',    'dotSize',   0.1, 0.8, DEF.dotSize);
+  bindNum('dotOpacity', 'dotOpacity', 20, 100, DEF.dotOpacity, true);
+
+  $('tab').addEventListener('input',    e => { cfg.tab = e.target.value; render(); });
+  $('varyTabs').addEventListener('change', e => { cfg.varyTabs = e.target.checked; render(); });
+  $('foldLine').addEventListener('change', e => { cfg.foldLine = e.target.checked; render(); });
+
+  $('printBtn').addEventListener('click', () => window.print());
+
+  $('resetBtn').addEventListener('click', () => {
+    Object.assign(cfg, DEF);
+    ['pages','dotSpacing','dotSize','dotOpacity'].forEach(k => { $(k).value = DEF[k]; });
+    $('tab').value = DEF.tab;
+    $('varyTabs').checked = DEF.varyTabs;
+    $('foldLine').checked  = DEF.foldLine;
+    render();
+  });
+
+  $('zoom').addEventListener('input', e =>
+    document.documentElement.style.setProperty('--zoom', e.target.value));
+
+  render();
+})();
+</script>
+</body>
+</html>
