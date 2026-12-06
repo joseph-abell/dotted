@@ -32,8 +32,6 @@ body{
 input[type=number],select{width:100%;padding:7px 9px;border:1px solid var(--line);
   border-radius:8px;font:inherit;background:#fff;color:inherit}
 input:focus-visible,select:focus-visible{outline:2px solid #bcd0fb;border-color:var(--accent)}
-input[type=color]{width:100%;height:30px;padding:2px;border:1px solid var(--line);
-  border-radius:8px;background:#fff;cursor:pointer}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .chk{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#39435a;margin:9px 0;cursor:pointer}
 .chk input{accent-color:var(--accent);margin:0}
@@ -107,16 +105,10 @@ button{font:inherit;cursor:pointer;border-radius:9px}
   </div>
 
   <div class="field">
-    <label for="margin">Side margin <em>mm</em></label>
-    <input id="margin" type="number" min="3" max="15" step="1" value="7">
+    <label for="margin">Margin <em>mm, all sides</em></label>
+    <input id="margin" type="number" min="0" max="15" step="0.5" value="7">
   </div>
 
-  <div class="field">
-    <label for="tab">Tab colour <em>top right</em></label>
-    <input id="tab" type="color" value="#f6e7cd">
-  </div>
-
-  <label class="chk"><input id="varyTabs" type="checkbox"> Vary tab colour per page</label>
   <label class="chk"><input id="numbers" type="checkbox"> Page numbers</label>
 
   <div class="hr"></div>
@@ -140,61 +132,50 @@ button{font:inherit;cursor:pointer;border-radius:9px}
 <script>
 (() => {
   /* ---- geometry: all SVG units are millimetres ---- */
-  const PAGE = { w: 74, h: 105 };        // one A7 portrait page
-  const M_TOP = 13, M_BOTTOM = 9;        // top leaves room for the tab
+  const PAGE = { w: 74, h: 105 };       // one A7 portrait page
 
-  const DEF = { pages: 32, dotSpacing: 6, dotSize: 0.28, dotOpacity: 65,
-                margin: 7, tab: '#f6e7cd', varyTabs: false, numbers: false };
+  const DEF = { pages: 32, dotSpacing: 6, dotSize: 0.28, dotOpacity: 65, margin: 7, numbers: false };
   const cfg = { ...DEF };
-  const PALETTE = ['#f6e7cd','#e6f0dc','#dde9f7','#f8e0e2','#eae2f6','#faf1d9'];
 
   const $ = id => document.getElementById(id);
   const PREVIEW = $('preview'), STATS = $('stats');
   const r2 = v => Math.round(v * 100) / 100;
 
+  /* full-page field, inset by the single margin value on every side */
   const contentRect = () => ({
     x: cfg.margin,
-    y: M_TOP,
+    y: cfg.margin,
     w: PAGE.w - cfg.margin * 2,
-    h: PAGE.h - M_TOP - M_BOTTOM
+    h: PAGE.h - cfg.margin * 2
   });
 
-  /* dots centred inside the content box so spacing changes never drift */
+  /* dots centred inside the field so spacing changes never drift the grid */
   function dotGrid(r, c) {
     const s = c.dotSpacing;
-    const cols = Math.floor(r.w / s) + 1;
-    const rows = Math.floor(r.h / s) + 1;
-    const ox = r.x + (r.w - (cols - 1) * s) / 2;
-    const oy = r.y + (r.h - (rows - 1) * s) / 2;
+    const n = Math.max(1, Math.floor(r.w / s) + 1);
+    const m = Math.max(1, Math.floor(r.h / s) + 1);
+    const ox = r.x + (r.w - (n - 1) * s) / 2;
+    const oy = r.y + (r.h - (m - 1) * s) / 2;
     const rad = r2(c.dotSize / 2);
+    const op  = r2(c.dotOpacity / 100);
     let dots = '';
-    for (let i = 0; i < cols; i++) {
+    for (let i = 0; i < n; i++) {
       const cx = r2(ox + i * s);
-      for (let j = 0; j < rows; j++)
+      for (let j = 0; j < m; j++)
         dots += `<circle cx="${cx}" cy="${r2(oy + j * s)}" r="${rad}"/>`;
     }
-    return `<g fill="#2b2f36" fill-opacity="${r2(c.dotOpacity / 100)}">${dots}</g>`;
-  }
-
-  function tabMark(i, c) {
-    const w = 26, h = 6.5, x = PAGE.w - c.margin - w, y = 4;
-    const fill = c.varyTabs ? PALETTE[i % PALETTE.length]
-                            : (/^#[0-9a-f]{6}$/i.test(c.tab) ? c.tab : DEF.tab);
-    return `<rect x="${r2(x)}" y="${y}" width="${w}" height="${h}" rx="1.1" fill="${fill}"/>` +
-           `<rect x="${r2(x)}" y="${y}" width="${w}" height="${h}" rx="1.1" fill="none" ` +
-           `stroke="#000" stroke-opacity="0.05" stroke-width="0.15"/>`;
+    return `<g fill="#2b2f36" fill-opacity="${op}">${dots}</g>`;
   }
 
   function folio(i, total, c) {
-    return `<text x="${r2(PAGE.w / 2)}" y="${PAGE.h - 4}" text-anchor="middle" ` +
+    const y = r2(PAGE.h - c.margin / 2 + 1);
+    return `<text x="${r2(PAGE.w / 2)}" y="${y}" text-anchor="middle" ` +
            `font-family="ui-sans-serif,system-ui,sans-serif" font-size="3" ` +
            `fill="#2b2f36" fill-opacity="0.45">${i + 1}<tspan fill-opacity="0.7"> / ${total}</tspan></text>`;
   }
 
   function pageSVG(i, total, c) {
-    let out = `<rect width="${PAGE.w}" height="${PAGE.h}" fill="#ffffff"/>`;
-    out += dotGrid(contentRect(), c);
-    out += tabMark(i, c);
+    let out = `<rect width="${PAGE.w}" height="${PAGE.h}" fill="#ffffff"/>` + dotGrid(contentRect(), c);
     if (c.numbers) out += folio(i, total, c);
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE.w} ${PAGE.h}" ` +
            `preserveAspectRatio="none">${out}</svg>`;
@@ -208,7 +189,7 @@ button{font:inherit;cursor:pointer;border-radius:9px}
                  `<div class="sheet">${pageSVG(i, total, cfg)}</div></figure>`;
     PREVIEW.innerHTML = parts.join('');
     STATS.innerHTML = `<b>${total}</b> pages · <b>${total}</b> sheets · ` +
-                      `A7 74 × 105 mm · ${cfg.dotSpacing} mm grid`;
+                      `A7 74 × 105 mm · ${cfg.dotSpacing} mm grid · ${cfg.margin} mm margin`;
   }
 
   /* ---- binding ---- */
@@ -228,20 +209,15 @@ button{font:inherit;cursor:pointer;border-radius:9px}
   bindNum('dotSpacing', 'dotSpacing',    3,  12, DEF.dotSpacing);
   bindNum('dotSize',    'dotSize',     0.1, 0.8, DEF.dotSize);
   bindNum('dotOpacity', 'dotOpacity',   20, 100, DEF.dotOpacity, true);
-  bindNum('margin',     'margin',        3,  15, DEF.margin, true);
+  bindNum('margin',     'margin',        0,  15, DEF.margin);
 
-  $('tab').addEventListener('input',       e => { cfg.tab = e.target.value; render(); });
-  $('varyTabs').addEventListener('change', e => { cfg.varyTabs = e.target.checked; render(); });
-  $('numbers').addEventListener('change',  e => { cfg.numbers  = e.target.checked; render(); });
-
+  $('numbers').addEventListener('change', e => { cfg.numbers = e.target.checked; render(); });
   $('printBtn').addEventListener('click', () => window.print());
 
   $('resetBtn').addEventListener('click', () => {
     Object.assign(cfg, DEF);
     ['pages','dotSpacing','dotSize','dotOpacity','margin'].forEach(k => { $(k).value = DEF[k]; });
-    $('tab').value = DEF.tab;
-    $('varyTabs').checked = DEF.varyTabs;
-    $('numbers').checked  = DEF.numbers;
+    $('numbers').checked = DEF.numbers;
     render();
   });
 
